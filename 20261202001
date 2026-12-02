@@ -1,1 +1,32 @@
+看清了，有个重要发现：**三个 Spring 工程是同一套模板，每个只有 1 个业务接口**。
 
+| 工程 | 唯一的业务 Controller |
+|---|---|
+| ETP | ExcelToPdfConvertController |
+| PDM | ReportDataMappingController |
+| KPC | KaradenPushSmsApiCallController |
+
+其余的入口类三个工程完全一样，都是模板自带的：VersionController、ApiGlobalErrorController、各种 Configuration，以及 `abm`（AskBatchManager）、`blockade`、`fpm`（FilePrivateInformationManager）、Mybatis 这几组组件。
+
+所以删除分析的重点很明确：**模板带来的组件，这个业务接口到底用没用**。比如 ETP 只做 Excel 转 PDF，很可能根本用不到 Mybatis、abm、fpm。
+
+**下一步，三个工程各跑这两条：**
+
+① 模板组件被谁引用（排除它们自己）：
+```
+git grep -lE "AskBatchManager|Blockade|FilePrivateInformation|Mapper" -- "*.java" | grep -vE "component|configuration"
+```
+输出为空或很少，就说明这组组件基本没被业务使用。
+
+② 之前的孤立类清单：
+```
+for f in $(git ls-files "*.java"); do n=$(basename $f .java); [ $(git grep -lw $n | wc -l) -le 1 ] && echo $f; done
+```
+
+**AJCA：**入口是 `uwsgi --ini uwsgi.ini`，真正的入口模块写在这个 ini 里：
+```
+grep -E "module|wsgi-file|callable|mount" uwsgi.ini
+```
+然后跑上一条消息里的 py 孤立文件循环。
+
+这张照片比之前清楚很多，保持这个角度就行。
