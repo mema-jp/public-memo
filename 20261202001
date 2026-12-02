@@ -1,38 +1,27 @@
-三个工程的结果几乎一模一样，可以合并下结论。先说明一点：孤立清单里大部分其实**不能删**，因为 Spring 是靠注解自动加载的，不需要别人引用。
+这轮信息量很大，结论更新如下（三个 Spring 工程结果一致）。
 
-**① 不能删（框架自动加载，孤立是正常的）**
-- 各种 `*Configuration`、`*RestConfig`、`TomcatWebServerCustomizer`
-- `VersionController`、`ApiGlobalErrorController`、`ApiGlobalExceptionHandler`
-- `WarmUpHealthIndicator`、`WarmupRunner`
-- 所有 `*Test`、`*IT`（测试类本来就没人引用）
+**Spring 三个工程**
 
-**② 强删除候选（没有任何业务代码在用）**
-- **fpm 整条链**：FilePrivateInformationManager 的 Dto、Request、Response、Repository、RepositoryImpl、DomainService、DomainServiceImpl、RestConfig、Properties。它们只在自己内部互相引用，业务 Service 没碰过，每个工程约 9 个文件。
-- **数据库相关**：`AbstractMybatisRepository`（抽象类却没有子类）、`DefaultOracleTemplate`、`DefaultProgrammaticTransactionTemplate`、`MybatisConfiguration`。另外 grep "Mapper" 没搜到任何 Mapper，说明这三个服务很可能根本不访问数据库。
-- `ThreadLocalModuleIdContext`、`ThreadLocalUserIdContext`、`ExitCodeException`：全仓库零引用。
+- **abm（AskBatchManager）：不能删。** 切面拦截的是 `interfaces.api.controller.*`，也就是所有 Controller，业务接口每次调用都会经过它。
+- **blockade：很可能可删。** 切面只拦截 `interfaces.api.component` 下名字以 `Job` 结尾的类，而之前的清单里这个目录下只有 WarmUp 相关的类，没见到任何 Job。没有 Job 的话，这个切面永远不会触发，整组 Blockade 代码（Aspects、CheckService、Impl、ResponseEntity、RestConfig、Configuration、Properties）都是死代码。
+- **fpm：仍是强候选。** 只有 `application.yml` 里有它的配置项，没有业务代码使用。删的时候要把 yml 里对应的配置段一起删掉。
+- **数据库相关：降级为"待确认"。** 所有环境的 yml（production、staging 等）都配置了 datasource，说明启动时会连数据库；而且 mapper/sql 搜索结果是 1，不是 0，要看看是哪个文件。
 
-**③ 待确认（通过 AOP 生效，要看切点）**
-- abm（AskBatchManager）和 blockade 两组：它们被 `AskBatchManagerAspects`、`BlockadeAspects` 使用，是否生效取决于切面拦截的范围。
+**AJCA**
 
-**下一步验证，任选一个工程跑（三个结构相同）：**
+除测试文件外，孤立的有 3 个：`decorators.py`、`extract_slots.py`、`shokureki_row.py`。其中 `extract_slots` 有对应的测试文件，可能只被测试引用，生产代码没用到，需要确认。
 
-确认没有数据库访问：
+**再跑 3 条就能收尾：**
+
+Spring（一个工程即可）：
 ```
-git ls-files | grep -icE "mapper|\.sql$"
-git grep -il datasource -- "*.yml" "*.yaml" "*.properties"
+git ls-files | grep -iE "mapper|\.sql$"
+git ls-files | grep -c "Job\.java$"
 ```
 
-看切面拦截范围（只输出切点那一行）：
+AJCA：
 ```
-git grep -nE "@Around|@Before|@Pointcut" -- "*Aspects.java"
-```
-
-确认 fpm 没被配置文件引用：
-```
-git grep -il "fpm\|FilePrivate" -- "*.yml" "*.yaml" "*.properties" "*.xml"
+git grep -lwE "decorators|extract_slots|shokureki_row" -- "*.py"
 ```
 
-**AJCA**：入口是 `app/app.py` 里的 `app` 对象，已确认。还差孤立文件清单，在 AJCA 目录下跑：
-```
-for f in $(git ls-files "*.py"); do n=$(basename $f .py); [ $(git grep -lw $n -- "*.py" | wc -l) -le 1 ] && echo $f; done
-```
+这三条的结果出来后，我可以把四个工程整理成一份"可删、待确认、不能删"的结论清单，带上每项的证据和删除时的注意事项，方便你抄回去或写报告。需要的话告诉我报告用中文还是日文。
