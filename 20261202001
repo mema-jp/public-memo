@@ -1,32 +1,38 @@
-看清了，有个重要发现：**三个 Spring 工程是同一套模板，每个只有 1 个业务接口**。
+三个工程的结果几乎一模一样，可以合并下结论。先说明一点：孤立清单里大部分其实**不能删**，因为 Spring 是靠注解自动加载的，不需要别人引用。
 
-| 工程 | 唯一的业务 Controller |
-|---|---|
-| ETP | ExcelToPdfConvertController |
-| PDM | ReportDataMappingController |
-| KPC | KaradenPushSmsApiCallController |
+**① 不能删（框架自动加载，孤立是正常的）**
+- 各种 `*Configuration`、`*RestConfig`、`TomcatWebServerCustomizer`
+- `VersionController`、`ApiGlobalErrorController`、`ApiGlobalExceptionHandler`
+- `WarmUpHealthIndicator`、`WarmupRunner`
+- 所有 `*Test`、`*IT`（测试类本来就没人引用）
 
-其余的入口类三个工程完全一样，都是模板自带的：VersionController、ApiGlobalErrorController、各种 Configuration，以及 `abm`（AskBatchManager）、`blockade`、`fpm`（FilePrivateInformationManager）、Mybatis 这几组组件。
+**② 强删除候选（没有任何业务代码在用）**
+- **fpm 整条链**：FilePrivateInformationManager 的 Dto、Request、Response、Repository、RepositoryImpl、DomainService、DomainServiceImpl、RestConfig、Properties。它们只在自己内部互相引用，业务 Service 没碰过，每个工程约 9 个文件。
+- **数据库相关**：`AbstractMybatisRepository`（抽象类却没有子类）、`DefaultOracleTemplate`、`DefaultProgrammaticTransactionTemplate`、`MybatisConfiguration`。另外 grep "Mapper" 没搜到任何 Mapper，说明这三个服务很可能根本不访问数据库。
+- `ThreadLocalModuleIdContext`、`ThreadLocalUserIdContext`、`ExitCodeException`：全仓库零引用。
 
-所以删除分析的重点很明确：**模板带来的组件，这个业务接口到底用没用**。比如 ETP 只做 Excel 转 PDF，很可能根本用不到 Mybatis、abm、fpm。
+**③ 待确认（通过 AOP 生效，要看切点）**
+- abm（AskBatchManager）和 blockade 两组：它们被 `AskBatchManagerAspects`、`BlockadeAspects` 使用，是否生效取决于切面拦截的范围。
 
-**下一步，三个工程各跑这两条：**
+**下一步验证，任选一个工程跑（三个结构相同）：**
 
-① 模板组件被谁引用（排除它们自己）：
+确认没有数据库访问：
 ```
-git grep -lE "AskBatchManager|Blockade|FilePrivateInformation|Mapper" -- "*.java" | grep -vE "component|configuration"
-```
-输出为空或很少，就说明这组组件基本没被业务使用。
-
-② 之前的孤立类清单：
-```
-for f in $(git ls-files "*.java"); do n=$(basename $f .java); [ $(git grep -lw $n | wc -l) -le 1 ] && echo $f; done
+git ls-files | grep -icE "mapper|\.sql$"
+git grep -il datasource -- "*.yml" "*.yaml" "*.properties"
 ```
 
-**AJCA：**入口是 `uwsgi --ini uwsgi.ini`，真正的入口模块写在这个 ini 里：
+看切面拦截范围（只输出切点那一行）：
 ```
-grep -E "module|wsgi-file|callable|mount" uwsgi.ini
+git grep -nE "@Around|@Before|@Pointcut" -- "*Aspects.java"
 ```
-然后跑上一条消息里的 py 孤立文件循环。
 
-这张照片比之前清楚很多，保持这个角度就行。
+确认 fpm 没被配置文件引用：
+```
+git grep -il "fpm\|FilePrivate" -- "*.yml" "*.yaml" "*.properties" "*.xml"
+```
+
+**AJCA**：入口是 `app/app.py` 里的 `app` 对象，已确认。还差孤立文件清单，在 AJCA 目录下跑：
+```
+for f in $(git ls-files "*.py"); do n=$(basename $f .py); [ $(git grep -lw $n -- "*.py" | wc -l) -le 1 ] && echo $f; done
+```
