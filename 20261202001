@@ -1,40 +1,34 @@
-关键证据齐了，可以出结论。
+好，那按审查意见的形式给你。基于目前看到的内容，分四类：
 
-**Spring 三个工程（ETP、PDM、KPC）**
+**① 同意，无需再查**
+- 「否」：`AGENTS.md`、`.vscode/settings.json`
+- 「要」：Dockerfile、docker-compose、jenkinsfile、ocp-tool 部署文件、`application-*.yml`、readme、`resolve-dependencies.sh`、根目录 `.gitignore`
 
-✅ **可删**
-1. **fpm 整条链**（约 9 个文件，加上 `application.yml` 里的 fpm 配置段）。证据：只在自身内部互相引用，没有业务代码调用。
-2. **Blockade 整组**（Aspects、CheckService、Impl、ResponseEntity、RestConfig、Configuration、Properties，加上 yml 配置）。证据：切面只拦截 `*Job` 类，而 Job 类数量为 0，永远不会触发。
-3. **零引用的类**：`ThreadLocalModuleIdContext`、`ThreadLocalUserIdContext`、`ExitCodeException`。
-
-⚠️ **待确认（建议不在这次删）**
-- **数据库相关**：`AbstractMybatisRepository`、`DefaultOracleTemplate`、`DefaultProgrammaticTransactionTemplate`、`MybatisConfiguration`。没有 Mapper，唯一的 sql 是 docker 本地 MySQL 的建表脚本，业务确实不访问数据库。但所有环境的 yml 都配置了 datasource，删除会改变启动行为和健康检查，需要和负责人确认。
-
-❌ **不能删**
-- abm（AskBatchManager）整组：切面拦截所有 Controller，正在生效。
-- 各种 Configuration、VersionController、全局异常处理、WarmUp、所有测试。
-
-**AJCA（Python）**
-- `decorators`、`extract_slots`、`shokureki_row` 三个里，只有 `arrange_for_skill_words.py` 和一个测试文件引用了它们。也就是说至少有一个是完全没人用的，`extract_slots` 可能只被自己的测试引用。
-
-**最后 3 条收尾验证：**
-
-AJCA，看 arrange 到底用了哪个：
+**② 标「否」但有风险，查完才能同意**
+- **AJCA 测试 csv（No.2 到 15）**：可能按职种代码拼路径动态加载，静态搜索查不到文件名。
 ```
-git grep -nwE "decorators|extract_slots|shokureki_row" app/src/arrange_for_skill_words.py
+git grep -nE "replacelist|whitelist|default_dict|nayose" -- "*.py"
+```
+- **子模块 .gitignore**：看内容是否只是空文件或已被根目录覆盖。
+```
+git ls-files "*/.gitignore" | xargs wc -l
+```
+- **openapi 的 Petstore 样例**：确认构建不引用。
+```
+git grep -il openapi -- "*pom.xml" "*.sh" "*enkinsfile"
 ```
 
-Spring，确认 Blockade 没有切面以外的使用者：
-```
-git grep -lw BlockadeCheckService
-```
+**③ 标「要」但 reason 写的是"未使用"，结论和理由不一致**
+- fpm 整条链 9 个文件、`AbstractMybatisRepository`、`ExitCodeException`、两个 `MessageKeys`、DDD 基类 6 个。
+- AJCA 的 `shokureki_row.py`、`extract_slots.py`、`get_after_kigou.py`、`merge_split_words.py`、`split_word_to_parts.py`。
+- 审查意见：我们的验证也支持"未使用"。如果保留，需要写明保留依据（例如"模板共通代码，统一不动"）；否则应改为「否」，并连同对应测试一起删。
+- ETP 的 `ocp-tool/pipeline/bk/` 下两个 DockerFile：`bk` 看起来是备份目录，标「要」的依据需要说明。
 
-ETP 和 KPC 也各确认一次 Job 数量是 0（刚才只在 PDM 跑了）：
-```
-git ls-files | grep -c "Job\.java$"
-```
+**④ 漏项和一致性问题**
+- 候选里缺少：`BlockadeAspects`（切面目标 Job 类为 0）、`ThreadLocalModuleIdContext`、`ThreadLocalUserIdContext`、`DefaultOracleTemplate`、`DefaultProgrammaticTransactionTemplate`。
+- 三个工程是同一模板，但行数不同（ETP 75、KPC 68、PDM 54）。例如 KPC 没列 `application-it.yml`，而 ETP 和 PDM 列了；PDM 没有 openapi 那 20 行。需要确认是工程本身有差异还是漏列。
 
-**删除时的注意事项**
-- 被删类对应的测试要一起删。`ETP001IT` 这类集成测试里引用了 Blockade，需要同步修改。
-- 删完跑一次 `mvn clean test`，能编译且测试通过才算完成。
-- 三个工程分开提交，方便单独回滚。
+**要把审查做完，还需要你补三样：**
+1. 上面 ② 的三条命令结果。
+2. ③ 里那些行的 **reason 列完整内容**（把列拉宽或开启自动换行再拍），我要看他保留的理由。
+3. 这张表「要否」的判断标准，有没有写在 `統計` 页或任务说明里。
