@@ -1,39 +1,34 @@
-灰色的 6 行都不需要了；过滤的名称和设计书 3.2 No.20 能一一对上（事務 10 个加 MT除外），但 SQL 的内容有 4 处问题，其中 No.24 是错的。照片里 SQL 字很小，以下以我能读清的部分为准。
+从 No.8 接着加，环境依存全部是"無"。一括登録件数叫 **一括登録件数**，キー是 `frontfilter.insert-batch-size`。
 
-## 一、灰色的行
-未通達指定、他部署候補、職見設定状況、最終候補落ち理由、スタッフOK数是 IT 专用，ST除外是评审里取消的，这 6 行都不在这次范围内。
+## 共通
+| No | プロパティ名 | 概要 | プロパティキー | 値 |
+|---|---|---|---|---|
+| 8 | 一括登録件数 | ワークテーブル登録時の 1 回あたりの INSERT 件数 | frontfilter.insert-batch-size | 2000 |
+| 9 | Aランクステータスコード | 更新予定契約打診状態ランクの A ランクを示す値（No.16、17） | frontfilter.filter.a-rank | 1 |
+| 10 | 契約リピートコード | 対象とする契約リピートコード（No.16、17） | frontfilter.filter.use-repeat | 001 |
+| 11 | ダミー担当者コードリスト | 打診登録用のダミー RS担当者コード（No.24、MT除外） | frontfilter.filter.dummy-rs-cd-list | STO-1,STO-2,STO-3,OTO-1 |
 
-## 二、参数整理
-`target_date`（基準日）几乎每条都用，它是执行时的值，不放プロパティ。设计书里要写一处它取什么（3.3.1 用的是 M_コントロール日付，应保持一致）。
+## フィルタ別
+| No | プロパティ名 | 概要 | プロパティキー | 値 |
+|---|---|---|---|---|
+| 12 | 稼働区分リスト | 求職中とみなす稼働区分（No.13） | frontfilter.filter.kyushoku.kadou-kbn-list | 00,01,02 |
+| 13 | 候補件数上限 | 候補件数がこの値以上のスタッフを除外（No.16） | frontfilter.filter.koho.candidate-limit | 【確認中】 |
+| 14 | 候補評価対象日数 | 候補年月日の評価対象とする直近日数（No.16） | frontfilter.filter.koho.lookback-days | 【確認中】 |
+| 15 | 過去打診済み判定目的区分リスト | 過去打診済みとみなす目的区分（No.24） | frontfilter.filter.dashin-zumi.mokuteki-kbn-list | 01,02,03,04,05,09,10,11,12,13 |
+| 16 | 候補落ち理由区分リスト | 集計対象とする落ち理由区分（No.26） | frontfilter.filter.koho-ochi.reason-code-list | 从 SQL sheet 复制 |
+| 17 | 候補落ち評価対象日数 | 候補落ちの評価対象とする直近日数（No.26） | frontfilter.filter.koho-ochi.lookback-days | 21 |
+| 18 | 候補落ち除外閾値 | 候補落ちオーダー数がこの値以上のスタッフを除外（No.26） | frontfilter.filter.koho-ochi.threshold | 2 |
+| 19 | 〆依頼RS担当者コードリスト | 〆依頼を示す RS担当者コード（No.28） | frontfilter.filter.shime-irai.rs-cd-list | 从 SQL sheet 复制 |
+| 20 | 〆依頼数閾値 | 〆依頼数がこの値以上のオーダーを除外（No.28） | frontfilter.filter.shime-irai.threshold | 2 |
+| 21 | OKスタンバイRS担当者コードリスト | OKスタンバイを示す RS担当者コード（No.29） | frontfilter.filter.honnin-ok.standby-rs-cd-list | 从 SQL 里复制 |
+| 22 | ステータス変更目的区分リスト | 本人OK後のステータス変更とみなす目的区分（No.29） | frontfilter.filter.honnin-ok.status-change-kbn-list | 01,12 |
+| 23 | 本人OK評価対象日数 | 本人OKの評価対象とする直近日数（No.29） | frontfilter.filter.honnin-ok.lookback-days | 【確認中】 |
+| 24 | 本人OK数閾値 | 本人OK数がこの値以上のスタッフを除外（No.29） | frontfilter.filter.honnin-ok.threshold | 【確認中】 |
 
-| No | フィルタ | 参数（参数栏的值） |
-|---|---|---|
-| 10 | トラブルスタッフ除外 | 无 |
-| 13 | 求職中スタッフ | kadou_kbn_list = '00','01','02'（旧值 '00','10','20' 已划掉） |
-| 16 | 所定件数以上の候補持ち | a_rank = 1、use_repeat = '001'。SQL 里还用了 candidate_limit、candidate_from_date，**参数栏没写** |
-| 17 | 受注ステータスAランク | a_rank = 1、use_repeat = '001'（和 16 共用） |
-| 21 | 誓約書MT不可 | 只有 targetDate |
-| 22 | 紹介不可 | 无 |
-| 24 | 過去打診済み除外 | commu_mokuteki_kbn_list = 01,02,03,04,05,09,10,11,12,13；rsCodeList = 4 种ダミー担当者コード（**只写了名称，实际值待确认**） |
-| 26 | 候補落ち回数閾値 | lookback_days = 21、threshold = 2、reason_code_list = 很长的列表 |
-| 28 | 〆依頼数 | rs_tantousya_cd_list = 9 个担当者コード、close_request_threshold = 2 |
-| 29 | スタンバイではない本人OK数 | **参数栏是空的**，值直接写死在 SQL 里（'EZE266','EZE254'、'01','12'），另用了 lookback_days |
-| B | MT除外 | rs_tantousya_cd_list = 'STO-1','STO-2','STO-3','OTO-1' |
+## 填的时候注意
+- **No.11 的值是我的推断**。MT除外 的参数栏写的是这 4 个代码，No.24 的参数栏只写了 4 种ダミー担当者的名称，并注着"実際の値と保管場所確認"。我按两者是同一组代码处理成了共用一项，这点要确认；如果不是同一组，就给 No.24 另加一项。
+- **No.16、19、21 的值请直接从单元格复制**，代码多，我从照片读的不可靠。
+- **No.13、14、23、24 标確認中**，是因为 SQL sheet 的参数栏里没有写值（No.29 后半段照片也没拍到）。
+- **基準日（target_date）不在一览里**，它是执行时取的值，不是设定。
 
-写进プロパティ一覧时注意三点：
-- **列表的值请直接从单元格复制**，不要用我从照片读的（No.26、28 的代码很多，我可能读错）。
-- **参数名有重名**：rs_tantousya_cd_list 在 28 和 B 里是不同的值，lookback_days 在 26 和 29 里也各用各的。プロパティキー要按过滤分开命名。
-- **我之前给的プロパティ草稿作废**：No.13、26、28 的值和这张 sheet 不一样（当时 No.26 读的是 DJ/DL/DM、180 日、阈值 3），以这张 sheet 为准。
-
-## 三、SQL 的问题
-1. **No.24 的 SQL 是 No.16 的复制**。它查的是雇用契約リピート的候補件数，完全没用到自己的参数（目的区分リスト、ダミー担当者コード）。状态写着"作成済"，但需要重写。
-2. **MT除外 的关联条件不对**。内层只用 `C.STAFF_NO = D.STAFF_NO` 关联，这样该スタッフ只要有任何一条非ダミー担当者的コミュニケーション（不论哪个オーダー），就会被判成"有动静"。右边的確認事項里自己也写了应该用 COMMU_NO 关联，要改成 `C.COMMU_NO = D.COMMU_NO`。
-3. **No.29**：状态是"未作成"，確認事項（解釈 A 还是 B）没结论，参数没抽出来。SQL 的后半段照片里被截断，我没看到阈值的部分。
-4. **表名、列名不统一**：WORK_TARGET_STAFF 和 WORK_TARGET 混用，STAFF_ID 和 STAFF_NO 混用，日文名（T_雇用契約リピート）和物理名（T_COMMU）混用。Work 表只有一张，要统一成它的物理名。
-
-另外两点：
-- **No.28 的性能**：对 T_COMMU 全表做 ROW_NUMBER，只有"基準日以前"一个条件，没有限定到 Work 表里的オーダー。コミュニケーション表很大的话，这条可能就超过 10 分钟，建议加上オーダーNO 的限定。
-- **依頼NO 条件**：我之前说每条都要加，那是按普通表说的。现在改用 GTT，会话里只有本次的数据，可以不加。
-
-## 四、建议的处理
-问题 1、2、3 属于 SQL 本身的缺陷，建议在回答评审指摘时一并报告给広兼さん，尤其是 No.24，确认是谁来重写。
+加完后，3.2 No.3 設定情報の取得的列表里补一行"一括登録件数"；原来的"各フィルタの設定パラメータ"那一行保留即可，不用逐项列。
