@@ -1,0 +1,65 @@
+【課題ID52〜54　回答】
+
+■ ID52　ファイル連携サーバのOS
+回答：Redhat・Windowsのいずれでも対応可能です。構成のシンプルさからRedhatを推奨します。
+・Secure Agent（Redhat）からは、Windowsのディレクトリを直接指定できません（Informaticaドキュメントに記載あり）。
+・Windowsとする場合は、共有フォルダをSecure Agentサーバ側にマウントするか、SFTPで連携する構成となります。
+・Windowsを選択された場合、マウント構成での読み書きは開発環境で弊社にて検証します。
+・MW導入の要件を踏まえ、EBAS様にてご判断ください。
+
+■ ID53　DBサーバ（Azure SQL Database）
+回答：対応可能です。Microsoft SQL Serverコネクタの接続先として、Azure SQL Databaseがドキュメントに明記されています。
+・Host：完全修飾ホスト名を指定
+・User Name：username@host の形式
+・認証：SQL Server認証、Active Directory Password認証、Service Principal認証など
+・前提：Secure AgentからAzure SQL Database（1433ポート）へ通信できること（下記「ご確認事項1」）。
+
+■ ID54　Secure Agent、ファイルサーバのProxy設定
+① Secure AgentでProxyを設定できるか
+回答：可能です。
+・Linuxでは consoleAgentManager.sh configureProxy コマンドで proxy.ini を更新します。
+・あわせて、Administrator > Runtime Environments で、Service：Data Integration Server、Type：DTM のJVMオプションにProxyのホスト・ポートを設定します。
+・対応するProxy認証：BASIC、DIGEST、NTLMv2。
+
+② 連携先によってProxy経由の有無を設定できるか
+回答：可能です（HTTP／HTTPS通信が対象）。
+・proxy.ini の InfaAgent.NonProxyHost、およびJVMオプション -Dhttp.nonProxyHosts に、Proxyを経由しないホストを指定します。
+・SAPとのIDoc連携はRFCプロトコルで通信し、HTTPではないため、上記Proxy設定の対象外です。InformaticaのSAPコネクタのドキュメントにも、RFC通信をProxy等で中継する設定の記載はありません。
+・前提：Secure AgentとSAPゲートウェイの間で直接通信できること（下記「ご確認事項1」）。
+
+③ ファイルサーバからFJDCへのファイル連携時にProxyを設定できるか
+回答：ファイル転送手段により設定箇所が異なります。
+・InformaticaのSFTP接続（Advanced SFTP V2）を使う場合：Secure AgentのProxy設定（proxy.ini）を利用します。NTLM認証のProxyには対応していません。
+・HULFT等、Informatica以外のツールで転送する場合：当該ツール側の設定となります。
+・転送手段は設計書の未決事項として確認中のため、決定後に確定します（下記「ご確認事項2」）。
+
+④ Secure AgentからSAPへレスポンスを返す際もProxy経由になるか
+回答：IDoc連携の場合、Proxy経由にはなりません。
+・②のとおり、IDoc連携はRFC通信でありProxy設定の対象外です。
+・Proxy設定後もIDoc受信が正常に動作することは、開発環境で弊社にて検証します。
+・SAP側がSOAP連携を採用する場合は構成が変わるため、連携形式の確定後にあらためて回答します。
+
+■ ご確認事項（2点）
+
+Secure Agentから以下の2つの宛先へ、Proxyを経由せず直接通信できますか。
+　・Azure SQL Database（1433ポート）
+　・SAPゲートウェイ
+ファイル連携サーバからFJDCへのファイル転送手段（SFTP／HULFT／共有フォルダ等）をご教示ください。
+
+■ 弊社にて開発環境で検証する事項（2点）
+・ファイル連携サーバをWindowsとした場合の、マウント構成での読み書き
+・Proxy設定後のIDoc受信
+
+■ 参考
+・Microsoft SQL Server Connector（対応DB）
+https://docs.informatica.com/integration-cloud/data-integration-connectors/current-version/microsoft-sql-server-connector/introduction-to-microsoft-sql-server-connector.html
+・Configure the proxy settings on Linux
+https://docs.informatica.com/integration-cloud/data-integration/current-version/getting-started/runtime-environment-configuration/installing-in-linux/configure-the-proxy-settings-on-linux.html
+・Configuring a proxy to exclude non-proxy hosts
+https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agents/using-a-proxy-server-for-the-secure-agent/configuring-a-proxy-to-exclude-non-proxy-hosts.html
+・Advanced SFTP V2 connection properties
+https://onlinehelp.informatica.com/IICS/prod/admin/en/kk-iics-connections/Advanced_SFTP_V2_connection_properties.html
+・Configure the sapnwrfc.ini file
+https://docs.informatica.com/integration-cloud/data-integration-connectors/current-version/sap-connector/connections-for-sap/prerequisites/configure-the-sapnwrfc-ini-file.html
+
+以上
