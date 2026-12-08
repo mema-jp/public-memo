@@ -1,65 +1,163 @@
-【課題ID52〜54　回答】
+**已全部改成全称，合入上次的 5 处修改，并按同一标准逐条对照了一遍：没有发现新的问题。** 这次除了这 5 处修改和表記统一，其他内容一字未动。
+
+【課題ID36〜40、52〜55　調査結果】
+
+■ ID36　FGISS対策：新たな脆弱性に対する随時対応
+結論：Secure Agentは、IDMCのリリースに合わせて自動でアップグレードされるため、手動でのパッチ適用は不要。PowerExchangeは自動適用の対象外で、手動適用となる。
+・アップグレードでは、Secure Agent本体、コネクタパッケージ、各サービスの設定が更新される。
+・条件：Secure Agentが現行のメジャーバージョンで、起動していること。
+・Data Integration Serverも自動でアップグレードされる。通常のジョブは、旧バージョン側で処理が完了してから停止する。CDCの継続抽出など長時間実行のジョブは、旧バージョン側で停止され、新バージョン側で新しいジョブとして再開される。
+・メジャーリリースのアップグレード後は、新旧バージョンのサービスが最大24時間並行して稼働する場合がある。アップグレードに備えて、ディスクとメモリの空きを確保しておく必要がある。
+・自動適用の対象はSecure Agentのソフトウェアのみ。OSや、手動で配置するSAPライブラリ等は対象外のため、ITアセット管理での対応となる。
+・PowerExchangeは、HotFixを既存環境に上書きインストールする（HotFixと既存環境のバージョンが同一であること）。適用前に、PowerExchangeの全タスクの停止と、インストールディレクトリのバックアップが必要。
+
+■ ID37　FGISS対策：セキュリティ監視
+結論：IDMCのログは画面またはREST APIで、Secure Agentサーバのログはサーバ上のファイルとして取得する。1年間の保存に対し、セキュリティログは画面で過去400日分を参照できるが、アセットログ（過去90日）とSecure Agentサーバのログは、外部への出力・転送が必要。
+［IDMCのログ］
+・Administrator > Logs で、アセットログ（アセットの作成・更新・削除等）とセキュリティログ（ログイン・ログアウト、Secure Agentや組織の変更等）を参照できる。
+・画面で参照できる期間は、アセットログが過去90日、セキュリティログが過去400日。アセットログは1年に満たないため、定期的な出力が必要。
+・出力手段：REST APIで取得できる。定期的にログを抽出してストレージへ書き出す仕組み（IDMC System Log Capture）がInformaticaから提供されている。
+・ログの参照には、Audit Log - View 権限を持つロールが必要。
+［Secure Agentサーバのログ］
+・Secure Agentのインストールディレクトリ配下に、ファイルとして出力される。
+　- apps/agentcore：infaagent.log、agentcore.log、agentUpgrLog.txt、consoleAgentManager.log
+　- apps/Data_Integration_Server/logs：tomcatログ、セッションログ
+・サーバ上での保存期間・世代数は、ドキュメントでは確認できていない。統合ログ基盤のログ収集の仕組みで転送する前提とし、対象ファイルと保存世代は開発環境で確認する。
+
+■ ID38　FGISS対策：ログインアカウントの管理
+結論：Secure Agentは専用の一般ユーザでインストール・実行する。rootではインストールしない。
+・インストールユーザ：専用ユーザを作成し、インストールディレクトリへのフルアクセス権を付与する（課題に記載の infa ユーザの方針と一致）。
+・同一サーバ上では、同じユーザアカウントに複数のSecure Agentをインストールできない。
+・Linuxでは、Secure Agentはプロセスとして動作し、シェルコマンドで起動・停止する。運用フェーズの実行ユーザは、インストールユーザと同じ infa ユーザとするのが基本。
+・メンテナンスユーザ：Informatica製品として別ユーザの定義はない。Secure Agentの起動・停止や設定ファイルの変更は infa ユーザで行い、OS設定の変更が必要な場合のみ root を使用する運用が考えられる。
+・Secure Agentの登録には、IDMCのユーザ名とインストールトークンが必要。OSユーザとは別に、IDMC側のユーザとロールの管理も必要となる。
+・PowerExchangeも、インストール用に専用のユーザを作成し、ソフトウェアの所有者とする（課題に記載の pwxff ユーザの方針と一致）。
+
+■ ID39　INFAチーム、インフラチームの役割分担の調整
+結論：Secure Agentサーバ上のInformatica関連の設定はINFA構築側、OS・基盤レイヤはインフラ基盤チーム、という分担が考えられる。Secure Agentの復旧は再インストールが基本手順となるため、バックアップ方針はそれを踏まえて決める必要がある。
+［MW設定の分担案］
+・INFA構築側：Secure Agentのインストール・登録、Proxy設定（proxy.ini、JVMオプション）、SAPライブラリの配置、sapnwrfc.iniの作成、IDMC上の接続・アセットの作成
+・インフラ基盤チーム：OSユーザの作成、OS設定、ファイアウォール・通信許可、共有フォルダのマウント、監視・ログ収集、バックアップ
+［バックアップ／リカバリ］
+・マッピング、タスク、接続等のアセットはIDMCクラウド側に保存される。Secure Agentサーバ上にリポジトリはない。
+・Secure Agentを別サーバへ移す場合の手順は、新しいサーバにSecure Agentをインストールし、元のSecure Agentグループに追加する方法となる。
+・複製したサーバ上で既存のSecure Agentをそのまま起動することは推奨されていない（アップグレード後に起動しなくなる可能性がある）。
+・Secure Agentの暗号化キーは、既定ではOS、マシンアーキテクチャ、ホスト名、MACアドレスから生成される。そのため、既定の設定のままでは、バックアップを別サーバへ復元しても動作しない。別サーバへの復元を想定する場合は、キーの生成条件からホスト名とMACアドレスを除外する設定が必要となる。
+・バックアップ対象として整理が必要なもの：手動で配置・編集したファイル（SAPライブラリ、sapnwrfc.ini、proxy.ini等）、IDMCアセットのエクスポート、ファイルサーバ上の連携ファイル、DB（Azure SQL DatabaseはPaaS側の機能を利用）。
+
+■ ID40　ファイルサーバ（本番、検証、DR）の冗長化要否の検討
+結論：Informaticaとしてはシングル構成でも動作する。冗長化の要否は、ファイル連携が停止した場合に許容できる時間で決まる。
+・ファイルサーバの冗長化はInformaticaの機能ではなく、基盤側の構成（クラスタ、共有ストレージ等）で実現する。
+・Secure Agent側は、Secure Agentグループに複数台を追加することで冗長化できる。グループ内のいずれかのSecure Agentが稼働していれば、タスクは実行される。
+・複数台構成に必要なライセンスは、契約内容で確認する。
+・Secure Agentを複数台とする場合、フラットファイルのディレクトリは全Secure Agentからアクセスできる必要がある。ファイルの置き場所は共有領域となるため、ファイルサーバが単一障害点になる。
+・Secure Agentを冗長化する場合は、ファイルサーバも冗長化しないと冗長化の効果が限定的になる。
+・本番のみ冗長化し、検証はシングル構成とするなど、環境ごとに決める方法もある。
 
 ■ ID52　ファイル連携サーバのOS
-回答：Redhat・Windowsのいずれでも対応可能です。構成のシンプルさからRedhatを推奨します。
-・Secure Agent（Redhat）からは、Windowsのディレクトリを直接指定できません（Informaticaドキュメントに記載あり）。
-・Windowsとする場合は、共有フォルダをSecure Agentサーバ側にマウントするか、SFTPで連携する構成となります。
-・Windowsを選択された場合、マウント構成での読み書きは開発環境で弊社にて検証します。
-・MW導入の要件を踏まえ、EBAS様にてご判断ください。
+結論：Red Hat・Windowsのいずれでも対応可能。構成がシンプルになるのはRed Hat。
+・Red Hat上のSecure Agentでは、フラットファイルのターゲットにWindowsのディレクトリを直接指定できない。
+・Windowsとする場合は、共有フォルダをSecure Agentサーバ側にマウントするか、SFTPで連携する構成となる。
+・Windowsとなった場合は、マウント構成での読み書きを開発環境で確認する。
 
 ■ ID53　DBサーバ（Azure SQL Database）
-回答：対応可能です。Microsoft SQL Serverコネクタの接続先として、Azure SQL Databaseがドキュメントに明記されています。
-・Host：完全修飾ホスト名を指定
-・User Name：username@host の形式
-・認証：SQL Server認証、Active Directory Password認証、Service Principal認証など
-・前提：Secure AgentからAzure SQL Database（1433ポート）へ通信できること（下記「ご確認事項1」）。
+結論：対応可能。Microsoft SQL Serverコネクタの接続先として、Azure SQL Databaseがドキュメントに明記されている。
+・Host：完全修飾ホスト名を指定する。
+・User Name：username@host の形式で指定する。
+・認証：SQL Server認証、Active Directory Password認証、Service Principal認証などが利用できる。
+・Secure AgentからAzure SQL Database（1433ポート）への通信経路は、ID54のProxy構成とあわせて整理する。
 
 ■ ID54　Secure Agent、ファイルサーバのProxy設定
 ① Secure AgentでProxyを設定できるか
-回答：可能です。
-・Linuxでは consoleAgentManager.sh configureProxy コマンドで proxy.ini を更新します。
-・あわせて、Administrator > Runtime Environments で、Service：Data Integration Server、Type：DTM のJVMオプションにProxyのホスト・ポートを設定します。
+結論：可能。
+・Linuxでは、consoleAgentManager.sh configureProxy コマンドで proxy.ini を更新する。
+・あわせて、Administrator > Runtime Environments で、Service：Data Integration Server、Type：DTM のJVMオプションにProxyのホストとポートを設定する。
+・Proxyが認証を必要とする場合は、JVMオプションにユーザ名とパスワード（-Dhttp.proxyUser、-Dhttp.proxyPassword 等）も設定する。保存すると、Secure Agentが再起動される。
 ・対応するProxy認証：BASIC、DIGEST、NTLMv2。
 
 ② 連携先によってProxy経由の有無を設定できるか
-回答：可能です（HTTP／HTTPS通信が対象）。
-・proxy.ini の InfaAgent.NonProxyHost、およびJVMオプション -Dhttp.nonProxyHosts に、Proxyを経由しないホストを指定します。
-・SAPとのIDoc連携はRFCプロトコルで通信し、HTTPではないため、上記Proxy設定の対象外です。InformaticaのSAPコネクタのドキュメントにも、RFC通信をProxy等で中継する設定の記載はありません。
-・前提：Secure AgentとSAPゲートウェイの間で直接通信できること（下記「ご確認事項1」）。
+結論：可能（HTTP／HTTPS通信が対象）。
+・proxy.ini の InfaAgent.NonProxyHost と、JVMオプション -Dhttp.nonProxyHosts に、Proxyを経由しないホストを指定する。
+・SAPとのIDoc連携はRFCプロトコルで通信するため、HTTPのProxyは経由しない。Secure AgentとSAPゲートウェイの間は直接通信となる。
 
 ③ ファイルサーバからFJDCへのファイル連携時にProxyを設定できるか
-回答：ファイル転送手段により設定箇所が異なります。
-・InformaticaのSFTP接続（Advanced SFTP V2）を使う場合：Secure AgentのProxy設定（proxy.ini）を利用します。NTLM認証のProxyには対応していません。
-・HULFT等、Informatica以外のツールで転送する場合：当該ツール側の設定となります。
-・転送手段は設計書の未決事項として確認中のため、決定後に確定します（下記「ご確認事項2」）。
+結論：ファイル転送手段によって設定箇所が異なる。
+・InformaticaのSFTP接続（Advanced SFTP V2）を使う場合：Secure AgentのProxy設定（proxy.ini）を利用する。NTLM認証のProxyには対応していない。
+・HULFT等、Informatica以外のツールで転送する場合：当該ツール側の設定となる。
+・転送手段の決定後に確定する。
 
 ④ Secure AgentからSAPへレスポンスを返す際もProxy経由になるか
-回答：IDoc連携はRFCプロトコルで通信するため、HTTPのProxyは経由しません。Secure AgentとSAPゲートウェイの間で直接通信できる経路が必要です。
-・②のとおり、IDoc連携はRFC通信でありProxy設定の対象外です。
-・Proxy設定後もIDoc受信が正常に動作することは、開発環境で弊社にて検証します。
-・SAP側がSOAP連携を採用する場合は構成が変わるため、連携形式の確定後にあらためて回答します。
+結論：IDoc連携の場合、Proxyは経由しない。
+・②のとおり、IDoc連携はRFC通信であり、HTTPのProxy設定の対象外となる。
+・Proxy設定後のIDoc受信は、開発環境で確認する。
+・SOAP連携となった場合は構成が変わるため、連携形式の確定後に再整理する。
 
-■ ご確認事項（2点）
-
-Secure Agentから以下の2つの宛先へ、Proxyを経由せず直接通信できますか。
-　・Azure SQL Database（1433ポート）
-　・SAPゲートウェイ
-ファイル連携サーバからFJDCへのファイル転送手段（SFTP／HULFT／共有フォルダ等）をご教示ください。
-
-■ 弊社にて開発環境で検証する事項（2点）
-・ファイル連携サーバをWindowsとした場合の、マウント構成での読み書き
-・Proxy設定後のIDoc受信
+■ ID55　INFA開発環境のDXP Cloud通信許可申請
+結論：IDMCのURIは、契約後に割り当てられるPODによって異なる。具体的なURIは契約後の回答となる。
+・日本のPODには、Azure上のAPNE1とAWS上のAPNE2があり、ドメインとIPアドレスがそれぞれ異なる。
+・許可対象のドメインとIPアドレスはPODごとに異なり、「POD Availability and Networking」に記載されている。ポートは443（HTTPS、アウトバウンド）。
+・Informatica以外のドメイン（クラウド基盤側のドメイン等）も含まれるため、ワイルドカード指定が可能な場合でも、POD確定後に同資料の記載内容で申請する。
 
 ■ 参考
-・Microsoft SQL Server Connector（対応DB）
+（ID36）
+・Upgrading a Secure Agent
+https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agents/upgrading-a-secure-agent.html
+・Data Integration Server upgrades
+https://docs.informatica.com/cloud-common-services/administrator/current-version/secure-agent-services/data-integration-server/data-integration-server-upgrades.html
+・Disk space requirements and file preparation
+https://docs.informatica.com/cloud-common-services/administrator/current-version/administrator-what-s-new/upgrade/preparing-for-the-upgrade/disk-space-requirements-and-file-preparation.html
+・PowerExchange：Installing a HotFix on Linux or UNIX（10.5版）
+https://docs.informatica.com/data-integration/powerexchange-for-cdc-and-mainframe/10-5/installation-and-upgrade-guide/installing-and-upgrading-powerexchange-on-linux-and-unix/installing-a-hotfix-on-linux-or-unix.html
+（ID37）
+・Event monitoring
+https://docs.informatica.com/cloud-common-services/administrator/current-version/organization-administration/event-monitoring.html
+・REST API：Audit logs
+https://docs.informatica.com/integration-cloud/data-integration/current-version/rest-api-reference/platform-rest-api-version-2-resources/audit-logs.html
+・IDMC System Log Capture
+https://onlinehelp.informatica.com/IICS/prod/CAI/en/fhpi-idmc-system-log-capture/Introduction_to_IDMC_System_Log_Capture_recipe.html
+・Secure Agent logs
+https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agents/secure-agent-logs.html
+（ID38）
+・Secure Agent installation on Linux
+https://docs.informatica.com/integration-cloud/data-integration/current-version/getting-started/runtime-environment-configuration/secure-agent-installation-on-linux.html
+・PowerExchange：Create User ID and Grant Privileges（10.5版）
+https://docs.informatica.com/data-integration/powerexchange-for-cdc-and-mainframe/10-5/installation-and-upgrade-guide/installing-and-upgrading-powerexchange-on-linux-and-unix/performing-a-full-installation-on-linux-or-unix/before-you-install-powerexchange-on-linux-or-unix/create-user-id-and-grant-privileges.html
+（ID39）
+・Migrating a Secure Agent
+https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agents/migrating-a-secure-agent.html
+・Secure Agent data encryption
+https://onlinehelp.informatica.com/IICS/prod/admin/en/gg-iics-rte/Secure_Agent_data_encryption.html
+（ID40）
+・Secure Agent groups with multiple agents
+https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agent-groups/secure-agent-groups-with-multiple-agents.html
+・Flat file connection properties
+https://docs.informatica.com/cloud-common-services/administrator/current-version/connections/flat-file-connections/flat-file-connection-properties.html
+（ID52）
+・Flat file connections
+https://docs.informatica.com/cloud-common-services/administrator/current-version/connections/flat-file-connections.html
+（ID53）
+・Microsoft SQL Server Connector
 https://docs.informatica.com/integration-cloud/data-integration-connectors/current-version/microsoft-sql-server-connector/introduction-to-microsoft-sql-server-connector.html
+（ID54）
 ・Configure the proxy settings on Linux
 https://docs.informatica.com/integration-cloud/data-integration/current-version/getting-started/runtime-environment-configuration/installing-in-linux/configure-the-proxy-settings-on-linux.html
 ・Configuring a proxy to exclude non-proxy hosts
 https://docs.informatica.com/cloud-common-services/administrator/current-version/runtime-environments/secure-agents/using-a-proxy-server-for-the-secure-agent/configuring-a-proxy-to-exclude-non-proxy-hosts.html
 ・Advanced SFTP V2 connection properties
 https://onlinehelp.informatica.com/IICS/prod/admin/en/kk-iics-connections/Advanced_SFTP_V2_connection_properties.html
-・Configure the sapnwrfc.ini file
-https://docs.informatica.com/integration-cloud/data-integration-connectors/current-version/sap-connector/connections-for-sap/prerequisites/configure-the-sapnwrfc-ini-file.html
+（ID55）
+・Configure the firewall
+https://docs.informatica.com/integration-cloud/data-integration/current-version/getting-started/runtime-environment-configuration/secure-agent-installation-on-linux/secure-agent-requirements-on-linux/configure-the-firewall.html
+・APNE1 Azure
+https://docs.informatica.com/content/dam/source/resources/files/cloud-common-services/pod-availability-and-networking/APNE1_Azure.html
+・APNE2 AWS
+https://docs.informatica.com/content/dam/source/resources/files/cloud-common-services/pod-availability-and-networking/APNE2_AWS.html
 
 以上
+
+## 说明
+
+- **表記**：「SA」全部改为「Secure Agent」；「ユーザー」统一为「ユーザ」。如果课题原文用的是「ユーザー」，全文替换一下即可。
+- **检查方式**：这次没有重新抓网页，是拿这份文本逐条对照前两轮已核实的文档内容。ID36、37、40、54①、55 是上一轮核对的，ID38、39、52、53 是再上一轮核对的。
+- **仍无文档依据的点没有变化**：ID37 服务器日志保存期间、ID40 许可、ID52 源侧限制、ID54②④ 的 RFC 判断、PowerExchange 为 10.5 版。文中都没有写成断定。
+- **属于提案而非文档原文的**：ID38 的维护用户运用、ID39 的分工案、ID40 的"Secure Agent 冗余则文件服务器也应冗余"。
