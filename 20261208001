@@ -93,10 +93,16 @@
 ・SOAP連携となった場合は構成が変わるため、連携形式の確定後に再整理する。
 
 ■ ID55　INFA開発環境のDXP Cloud通信許可申請
-結論：IDMCのURIは、契約後に割り当てられるPODによって異なる。具体的なURIは契約後の回答となる。
-・日本のPODには、Azure上のAPNE1とAWS上のAPNE2があり、ドメインとIPアドレスがそれぞれ異なる。
-・許可対象のドメインとIPアドレスはPODごとに異なり、「POD Availability and Networking」に記載されている。ポートは443（HTTPS、アウトバウンド）。
-・Informatica以外のドメイン（クラウド基盤側のドメイン等）も含まれるため、ワイルドカード指定が可能な場合でも、POD確定後に同資料の記載内容で申請する。
+結論：IDMCのURIは、契約後に割り当てられるPODによって異なる。日本のPODは下記の2つで、いずれかになる想定。割り当てられるPODは契約後に確定する。
+・APNE1（Azure、東日本）
+　- ログインURL：https://dm1-ap.informaticacloud.com
+　- POD URL：https://apne1.dm1-ap.informaticacloud.com
+・APNE2（AWS、東京）
+　- ログインURL：https://dm-apne.informaticacloud.com
+　- POD URL：https://apne2.dm-apne.informaticacloud.com
+・両PODとも、許可するドメインとして *.informatica.com と *.informaticacloud.com が記載されている。ポートは443（HTTPS、アウトバウンド）。
+・ワイルドカード指定が可能な場合は、上記2ドメインで契約前に申請できる。
+・ワイルドカード指定が不可の場合は、POD確定後に、「POD Availability and Networking」に記載の個別のドメインとIPアドレスで申請する。利用するサービスによって対象が異なる。
 
 ■ 参考
 （ID36）
