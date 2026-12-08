@@ -197,3 +197,34 @@ https://docs.informatica.com/content/dam/source/resources/files/cloud-common-ser
 正文按日本写：现在的版本（APNE1、APNE2 两个 URI）基本符合，把「いずれかになる想定」改成「日本のPODを前提とする」即可。
 另建一张表列其他 POD。"西日本"应该是指灾备站点：之前查到两个日本 POD 的 DR 都在大阪。所以这张表要包含日本以外的 POD，以及日本 POD 的 DR（西日本）侧信息。
 建议的列：POD 名、云平台、所在地、登录 URL、POD URL、DR 所在地。
+
+
+
+POD名	略称	クラウド	プライマリ所在地	プライマリリージョン	DR所在地	DRリージョン	ログインURL	POD URL
+AP NorthEast 1 Azure	APNE1	Azure	日本（東京、埼玉）	japan-east	日本（大阪）	japan-west	https://dm1-ap.informaticacloud.com	https://apne1.dm1-ap.informaticacloud.com
+AP NorthEast 2	APNE2	AWS	日本（東京）	ap-northeast-1	日本（大阪）	ap-northeast-3	https://dm-apne.informaticacloud.com	https://apne2.dm-apne.informaticacloud.com
+
+
+地域	POD名	クラウド	プライマリ所在地	プライマリリージョン	DR所在地	DRリージョン
+APJ	AP SouthEast 1	AWS	Australia (Sydney)	ap-southeast-2	Australia (Sydney)	ap-southeast-2
+APJ	AP East 2 Azure	Azure	Singapore	south-east-asia	Singapore	south-east-asia
+APJ	Australia Azure	Azure	Australia (Canberra)	australia-central	Australia (New South Wales)	australia-east
+AMERICAS	Pre-Release	AWS	US West	us-west-2	N/A	N/A
+AMERICAS	NA West 1	AWS	Oregon	us-west-2	N. Virginia	us-east-1
+AMERICAS	US East 1 OCI	Oracle	Ashburn	us-east-1	Phoenix	us-west-2
+AMERICAS	NA East 2	AWS	N. Virginia	us-east-1	Oregon	us-west-2
+AMERICAS	US West 3	AWS	Oregon	us-west-2	N. Virginia	us-east-1
+AMERICAS	US East 4	AWS	N. Virginia	us-east-1	Oregon	us-west-2
+AMERICAS	US West 5	AWS	Oregon	us-west-2	N. Virginia	us-east-1
+AMERICAS	US East 6	AWS	N. Virginia	us-east-1	Oregon	us-west-2
+AMERICAS	US West 1 Azure	Azure	Washington	west-US-2	Virginia	east-US-2
+AMERICAS	US West 3 Azure	Azure	Washington	west-US-2	Virginia	east-US-2
+AMERICAS	US West 1 GCP	GCP	Oregon	us-west-1	South Carolina	us-east-1
+AMERICAS	Canada Central 1	AWS	Canada	ca-central-1	N/A	N/A
+AMERICAS	Canada Central 1 Azure	Azure	Canada (Toronto)	ca-central-2	Canada (Quebec)	ca-east-1
+EMEA	EM West 1	AWS	Ireland (Dublin)	eu-west-1	France (Paris)	eu-west-3
+EMEA	EM Central 1 Azure	Azure	Germany West Central (Frankfurt)	germany-west-central	Germany North (Berlin)	germany-north
+EMEA	UK	AWS	UK (London)	eu-west-2	UK (London)	eu-west-2
+EMEA	EM SouthEast 1 Azure	Azure	UAE (Dubai)	uae-north	UAE (Dubai)	uae-north
+EMEA	EM West 2 GCP	GCP	France (Paris)	europe-west9	Germany (Frankfurt)	europe-west3
+EMEA	Middle East GCP	GCP	Saudi Arabia (Dammam)	me-central2-a	Saudi Arabia (Dammam)	me-central2-c
