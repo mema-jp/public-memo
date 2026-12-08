@@ -167,3 +167,33 @@ https://docs.informatica.com/content/dam/source/resources/files/cloud-common-ser
 - **检查方式**：这次没有重新抓网页，是拿这份文本逐条对照前两轮已核实的文档内容。ID36、37、40、54①、55 是上一轮核对的，ID38、39、52、53 是再上一轮核对的。
 - **仍无文档依据的点没有变化**：ID37 服务器日志保存期间、ID40 许可、ID52 源侧限制、ID54②④ 的 RFC 判断、PowerExchange 为 10.5 版。文中都没有写成断定。
 - **属于提案而非文档原文的**：ID38 的维护用户运用、ID39 的分工案、ID40 的"Secure Agent 冗余则文件服务器也应冗余"。
+
+
+
+■ ID54　Secure Agent、ファイルサーバのProxy設定
+前提：SAPとの連携方式は以下を想定する（IDocは使用しない）。
+・SAP→対向システム：DRF＋SOAP（SAPがIDMCのSOAPエンドポイントを呼び出す）
+・対向システム→SAP：OData（IDMCがSAPのODataサービスを呼び出す）
+・SAP⇔ワークフロー：REST、SOAP、ODataのいずれか（未定）
+
+①（現状のまま）
+
+② 連携先によってProxy経由の有無を設定できるか
+結論：可能。SAPとの連携はいずれもHTTP／HTTPS通信のため、Proxy設定の対象となる。
+・proxy.ini の InfaAgent.NonProxyHost と、JVMオプション -Dhttp.nonProxyHosts に、Proxyを経由しないホストを指定する。
+・IDMCからSAPを呼び出す連携（OData等）：Secure Agentが発信側となる。SAPのホストを除外指定すれば直接通信、指定しなければProxy経由となる。
+・SAPからIDMCを呼び出す連携（DRF＋SOAP）：SAPが発信側となるため、Secure AgentのProxy設定は関係しない。Proxyを経由するかは、SAP側の設定と、呼び出し先のエンドポイントの配置で決まる。
+
+③（現状のまま）
+
+④ Secure AgentからSAPへレスポンスを返す際もProxy経由になるか
+結論：連携の向きによって異なる。
+・SAPからの呼び出し（DRF＋SOAP）に対するレスポンスは、SAPが開始した通信の応答として同じ経路で返る。Secure Agent側のProxy設定で経路が変わることはない。
+・IDMCからSAPを呼び出す場合（OData等）は、②のとおりSecure AgentのProxy設定に従う。
+・Proxy設定後の疎通は、開発環境で確認する。
+
+③ No.55
+
+正文按日本写：现在的版本（APNE1、APNE2 两个 URI）基本符合，把「いずれかになる想定」改成「日本のPODを前提とする」即可。
+另建一张表列其他 POD。"西日本"应该是指灾备站点：之前查到两个日本 POD 的 DR 都在大阪。所以这张表要包含日本以外的 POD，以及日本 POD 的 DR（西日本）侧信息。
+建议的列：POD 名、云平台、所在地、登录 URL、POD URL、DR 所在地。
